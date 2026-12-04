@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Website
+    url: https://isthereacvetoday.com
+    about: Check today's result, the JSON snapshot, and the RSS feed.
+  - name: Security flaw in this website
+    url: https://github.com/gsilvapt/isthereacvetoday.com/security/advisories/new
+    about: Report security flaws privately. Do not post them in public issues.

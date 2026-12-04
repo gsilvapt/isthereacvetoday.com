@@ -4,7 +4,7 @@ This is a small project built to stay within Cloudflare Workers Free. Keep chang
 
 ## Bugs and feature requests
 
-Open an issue in the [project repository](https://github.com/gsilvapt/isthereacvetoday.com).
+Open an issue in the [project repository](https://github.com/gsilvapt/isthereacvetoday.com) using one of its issue forms.
 
 For a bug, include what happened, what you expected, and how to reproduce it. For incorrect CVE results, include the CVE ID, the date you checked, and links to the source records. Screenshots help with layout problems. Never attach API keys, tokens, or local credential files.
 
@@ -82,4 +82,4 @@ Target `main`. Explain the change, why it is needed, and how you tested it. Link
 
 Do not include `.dev.vars`, `.env` files, local KV data, logs, `node_modules/`, or generated `dist/` files. 
 
-For a suspected security flaw in this website, do not post credentials or unpublished exploit details in a public issue. Ask the maintainer for a private reporting channel first.
+For a suspected security flaw in this website, do not post credentials or unpublished exploit details in a public issue. [Report it privately](https://github.com/gsilvapt/isthereacvetoday.com/security/advisories/new) instead.

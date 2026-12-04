@@ -1,0 +1,57 @@
+name: Bug report
+description: The page, JSON API, or RSS feed behaves incorrectly.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a wrong or missing CVE, score, date, or affected software, use the data issue form. For a CVE in the wrong technology group, use the category correction form.
+
+        Never include API keys, tokens, or credential files.
+  - type: dropdown
+    id: route
+    attributes:
+      label: Where did it happen?
+      multiple: true
+      options:
+        - Web page (/)
+        - JSON API (/api/today.json)
+        - RSS feed (/api/today.rss)
+        - Local development
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: time
+    attributes:
+      label: When did you see it? (UTC)
+      placeholder: 2026-12-04 14:30 UTC
+    validations:
+      required: true
+  - type: input
+    id: cves
+    attributes:
+      label: CVE IDs involved
+      placeholder: CVE-2026-12345, CVE-2026-12346
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the browser, feed reader, or client for display or parsing problems.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or response
+      description: Paste the HTTP status and relevant response body or headers, or attach a screenshot.
+      render: text

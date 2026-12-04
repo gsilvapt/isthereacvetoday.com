@@ -1,0 +1,64 @@
+name: Data issue
+description: A CVE is missing, or its severity, date, or affected software is wrong.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before reporting, note these known limits:
+
+        - The publication day comes only from the CVE Program `datePublished` field, in UTC. It does not use reservation, disclosure, or NVD dates.
+        - Only High (7.0 to 8.9) and Critical (9.0 and above) CVSS v3 or v4 base scores count. Unscored and v2-only CVEs are not listed.
+        - Scores added after a CVE's publication day do not appear on a later day's page.
+        - Package names from OSV can be missing or arrive late.
+
+        If the source record itself is wrong, report it to the CVE Program, NVD, or OSV.
+  - type: input
+    id: cve
+    attributes:
+      label: CVE ID
+      placeholder: CVE-2026-12345
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is wrong?
+      options:
+        - CVE is missing
+        - CVE should not be listed
+        - Wrong severity or score
+        - Wrong publication date
+        - Wrong or missing affected software
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: time
+    attributes:
+      label: When did you check? (UTC)
+      placeholder: 2026-12-04 14:30 UTC
+    validations:
+      required: true
+  - type: textarea
+    id: shown
+    attributes:
+      label: What the site shows
+    validations:
+      required: true
+  - type: textarea
+    id: correct
+    attributes:
+      label: What it should show
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Source record links
+      description: Link the CVE Program record, plus the NVD or OSV record if relevant.
+      placeholder: |
+        https://www.cve.org/CVERecord?id=CVE-2026-12345
+        https://nvd.nist.gov/vuln/detail/CVE-2026-12345
+    validations:
+      required: true

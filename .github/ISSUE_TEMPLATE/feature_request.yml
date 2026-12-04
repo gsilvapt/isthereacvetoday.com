@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest a new feature or change.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The site runs on Cloudflare Workers Free and uses no client-side JavaScript. New data sources need a licensing review and must stay within its limits on upstream requests. Discuss them here before building anything.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
