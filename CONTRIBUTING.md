@@ -27,7 +27,9 @@ Wrangler does not run cron automatically during development. To populate local K
 curl 'http://localhost:8787/__scheduled?cron=*/30+*+*+*+*'
 ```
 
-Reload the page after the request finishes. This fetches live CVE Program, NVD, and OSV data, so avoid repeatedly triggering it. The endpoint is local-only and is not exposed by the deployed application. Local snapshots persist between runs and expire 24 hours after the last successful refresh.
+Reload the page after the request finishes. This fetches live CVE Program, NVD, and OSV data, so avoid repeatedly triggering it. The endpoint is local-only and is not exposed by the deployed application. Local snapshots persist between runs, one per day, and expire with the 365-day history window.
+
+To preview a past day without waiting for one, copy a saved snapshot to an earlier key, changing its `date` field to match. For example, save the JSON from `/api/today.json`, edit `date`, and store it with `pnpm exec wrangler kv key put --binding CVE_STATUS --local snapshot:YYYY-MM-DD --path snapshot.json`.
 
 An NVD API key is optional. To use one, request a [free key](https://nvd.nist.gov/developers/request-an-api-key), copy `.dev.vars.example` to `.dev.vars`, and set `NVD_API_KEY` there. Never commit `.dev.vars`.
 
@@ -42,7 +44,7 @@ Preserve these rules when changing ingestion, aggregation, or presentation:
 - Keep affected software names visible, with one advisory link per card. Escape all upstream text before rendering HTML.
 - Use OSV only to add package names to CVE Program records, matched by CVE alias. OSV names merge case-insensitively with the other software labels, so each name shows once per CVE. OSV must never create CVEs or change the totals or the verdict, though its packages can move a CVE into the Open-Source Libraries category. OSV failures, caps, or change-list gaps mark OSV incomplete but never block the snapshot.
 - Read OSV only from package-registry ecosystems (`REGISTRY_ECOSYSTEMS` in `src/osv.ts`). Their sources use CC BY 4.0, CC0 1.0, Apache 2.0, or MIT. Other OSV sources, such as some Linux distributions, use licenses like CC BY-SA or CC BY-NC-ND. Adding an ecosystem needs a licensing review and attribution in the README and page.
-- Keep browser requests independent of upstream APIs. Only the scheduled refresh fetches source data. Failed refreshes retain the last good snapshot without extending its 24-hour KV lifetime.
+- Keep browser requests independent of upstream APIs. Only the scheduled refresh fetches source data. Each refresh replaces the current day's snapshot, and failed refreshes retain the last good one. A missing day must never show NO.
 
 New feeds need explicit field precedence, alias handling, attribution, licensing review, and failure behavior. Overlapping sources must not inflate CVE counts.
 
@@ -64,7 +66,9 @@ Use `pnpm test:watch` while working. The existing fixtures are reduced public re
 - `test/fixtures/cve-photo-album.json` contains the CVE Program record for `CVE-2026-129048`, whose reservation, disclosure, and publication dates differ. Publication-day tests use only `cveMetadata.datePublished`.
 - `test/fixtures/osv-records.json`, fetched on 2026-11-20, contains two lines from the OSV `modified_id.csv` change list and the OSV records for `EEF-CVE-2026-49757` (Hex) and `GHSA-6f4g-xm8v-pgv6` (GitHub Actions and PyPI). Records keep only `id`, `modified`, `aliases`, and affected package names. The Hex record's non-package affected entry is reduced to `{}`. The change list writes some fractional seconds with fewer digits than the record's `modified` field.
 
-Keep the 30-minute schedule, rate-limit spacing, bounded pagination, and 24-hour KV expiration intact unless the change explicitly revisits them. Page caching is shorter than KV retention and must not serve yesterday's verdict today.
+Keep the 30-minute schedule and the 23:55 UTC end-of-day refresh, rate-limit spacing, bounded pagination, and the 365-day snapshot expiration intact unless the change explicitly revisits them. Page caching must not serve yesterday's verdict as today's.
+
+Each day stores one snapshot, around 100 KB on a typical day, so a year of history fits well within the 1 GB KV free storage. Each refresh overwrites the current day's key rather than adding a new one.
 
 The current clients cap pagination at 20 requests per feed. Each refresh makes at most 20 CVE Program requests, 20 NVD requests, 1 OSV change-list request, and 9 OSV record requests, which fits the Workers Free limit of 50 subrequests. Changes that increase parsing, rendering, or upstream work need measurements on Cloudflare before deployment. Local response durations and successful builds do not prove production CPU compliance. Check the current [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [KV limits](https://developers.cloudflare.com/kv/platform/limits/) when changing resource use.
 

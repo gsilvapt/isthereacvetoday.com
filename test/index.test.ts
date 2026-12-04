@@ -189,7 +189,100 @@ describe("HTTP handler", () => {
     await Promise.all((ctx.waitUntil as ReturnType<typeof vi.fn>).mock.calls.map(([promise]) => promise));
   });
 
+  it("reads today's dated snapshot key", async () => {
+    await handleRequest(new Request("https://example.com/"), env, ctx, now);
+    expect(kv.get).toHaveBeenCalledWith("snapshot:2026-11-19", "json");
+  });
+
+  describe("history", () => {
+    const yesterday = () => buildSnapshot(
+      [cve({ publishedAt: "2026-11-18T08:00:00.000Z" })], new Date("2026-11-18T23:55:00Z"), completeOsv,
+    );
+
+    it("serves a past day's page from its own key and cache entry for an hour", async () => {
+      kv.get.mockResolvedValue(yesterday());
+      const response = await handleRequest(new Request("https://example.com/?date=2026-11-18&utm=x"), env, ctx, now);
+      expect(response.status).toBe(200);
+      expect(kv.get).toHaveBeenCalledWith("snapshot:2026-11-18", "json");
+      expect((cache.match.mock.calls[0]![0] as Request).url).toBe("https://example.com/?date=2026-11-18");
+      expect(response.headers.get("Cache-Control")).toBe("public, max-age=0, s-maxage=3600, must-revalidate");
+      const html = await response.text();
+      expect(html).toContain("Was There a CVE Yesterday?");
+      expect(html).toContain("Answer for 2026-11-18: YES");
+      expect(html).toContain("Last checked <time");
+      expect(html).not.toContain("refreshes every 30 min");
+      expect(cache.put).toHaveBeenCalledOnce();
+    });
+
+    it.each(["2026-11-19", "2026-11-20", "2025-11-18", "2026-02-30", "yesterday", ""])(
+      "redirects ?date=%s to today without reading KV",
+      async (date) => {
+        const response = await handleRequest(new Request(`https://example.com/?date=${date}`), env, ctx, now);
+        expect(response.status).toBe(302);
+        expect(response.headers.get("Location")).toBe("/");
+        expect(response.headers.get("Cache-Control")).toBe("no-store");
+        expect(kv.get).not.toHaveBeenCalled();
+        expect(cache.match).not.toHaveBeenCalled();
+      },
+    );
+
+    it("keeps the oldest day in the history window", async () => {
+      kv.get.mockResolvedValue(null);
+      const response = await handleRequest(new Request("https://example.com/?date=2025-11-19"), env, ctx, now);
+      expect(response.status).toBe(404);
+      expect(kv.get).toHaveBeenCalledWith("snapshot:2025-11-19", "json");
+    });
+
+    it("says a missing past day has no data instead of reporting NO", async () => {
+      kv.get.mockResolvedValue(null);
+      const response = await handleRequest(new Request("https://example.com/?date=2026-11-10"), env, ctx, now);
+      expect(response.status).toBe(404);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      const html = await response.text();
+      expect(html).toContain("Answer for 2026-11-10: UNKNOWN");
+      expect(html).toContain("Was There a CVE on 10 November 2026?");
+      expect(html).toContain("No result was saved for this day.");
+      expect(cache.put).not.toHaveBeenCalled();
+    });
+
+    it("serves a past day's JSON", async () => {
+      kv.get.mockResolvedValue(yesterday());
+      const response = await handleRequest(new Request("https://example.com/api/days/2026-11-18.json"), env, ctx, now);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("Content-Type")).toContain("application/json");
+      expect(response.headers.get("Cache-Control")).toContain("s-maxage=3600");
+      expect(await response.json()).toMatchObject({ date: "2026-11-18", status: "ready", verdict: "YES", totals: { high: 1 } });
+    });
+
+    it("serves today's JSON at its dated URL", async () => {
+      const response = await handleRequest(new Request("https://example.com/api/days/2026-11-19.json"), env, ctx, now);
+      expect(response.headers.get("Cache-Control")).toContain("s-maxage=300");
+      expect(await response.json()).toMatchObject({ date: "2026-11-19", status: "ready", verdict: "YES" });
+    });
+
+    it("returns 404 for a missing past day's JSON", async () => {
+      kv.get.mockResolvedValue(null);
+      const response = await handleRequest(new Request("https://example.com/api/days/2026-11-10.json"), env, ctx, now);
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ date: "2026-11-10", status: "missing", verdict: null });
+    });
+
+    it.each(["2026-11-20", "2025-11-18"])("returns 404 for %s outside the history window without reading KV", async (date) => {
+      const response = await handleRequest(new Request(`https://example.com/api/days/${date}.json`), env, ctx, now);
+      expect(response.status).toBe(404);
+      expect(kv.get).not.toHaveBeenCalled();
+    });
+
+    it.each(["2026-02-30", "today", "2026-11-1"])("rejects the malformed date %s", async (date) => {
+      const response = await handleRequest(new Request(`https://example.com/api/days/${date}.json`), env, ctx, now);
+      expect(response.status).toBe(400);
+      expect(kv.get).not.toHaveBeenCalled();
+    });
+  });
+
   it.each([
+    ["GET", "/api/days/", 404],
+    ["GET", "/api/days/2026-11-19", 404],
     ["POST", "/", 405],
     ["GET", "/missing", 404],
     ["GET", "/__scheduled", 404],
@@ -224,12 +317,16 @@ describe("scheduled refresh", () => {
     const fetchMock = mockFeeds();
     await refreshSnapshot(env, now);
     expect(kv.put).toHaveBeenCalledTimes(2);
-    expect(kv.put.mock.calls[0]![0]).toBe("today");
+    expect(kv.put.mock.calls[0]![0]).toBe("snapshot:2026-11-19");
     expect(JSON.parse(kv.put.mock.calls[0]![1])).toEqual({
       ...snapshot, osv: { complete: true, through: null },
     });
     expect(JSON.parse(kv.put.mock.calls[1]![1])).toMatchObject({ cursor: null });
-    expect(kv.put.mock.calls[0]![2]).toEqual({ expirationTtl: 24 * 60 * 60 });
+    // Kept until the day leaves the 365-day history window.
+    expect(kv.put.mock.calls[0]![2]).toEqual({ expiration: Date.parse("2027-11-20T00:00:00Z") / 1000 });
+    expect(console.log).toHaveBeenCalledWith("Snapshot refreshed", expect.objectContaining({
+      bytes: new TextEncoder().encode(kv.put.mock.calls[0]![1]).byteLength,
+    }));
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
@@ -244,7 +341,7 @@ describe("scheduled refresh", () => {
     });
     await refreshSnapshot(env, now);
     expect(kv.get).toHaveBeenCalledWith("osv");
-    expect(kv.put.mock.calls.map(([key]) => key)).toEqual(["today", "osv"]);
+    expect(kv.put.mock.calls.map(([key]) => key)).toEqual(["snapshot:2026-11-19", "osv"]);
     const published: Snapshot = JSON.parse(kv.put.mock.calls[0]![1]);
     expect(published.osv).toEqual({ complete: true, through: "2026-11-19T08:30:00.000000000Z" });
     expect(published.totals).toEqual(snapshot.totals);
@@ -271,7 +368,7 @@ describe("scheduled refresh", () => {
   it("publishes an incomplete OSV status when OSV hits its cap", async () => {
     mockFeeds({ osvLines: [...Array.from({ length: 10 }, (_, index) => `2026-11-19T08:${10 + index}:00Z,PyPI/GHSA-${index}`).toReversed(), osvStop] });
     await refreshSnapshot(env, now);
-    expect(kv.put.mock.calls.map(([key]) => key)).toEqual(["today", "osv"]);
+    expect(kv.put.mock.calls.map(([key]) => key)).toEqual(["snapshot:2026-11-19", "osv"]);
     expect(JSON.parse(kv.put.mock.calls[0]![1])).toMatchObject({ verdict: "YES", osv: { complete: false } });
   });
 
@@ -305,8 +402,8 @@ describe("scheduled refresh", () => {
     mockFeeds({ records: [], nvdPage: { startIndex: 0, totalResults: 0, vulnerabilities: [] } });
     await worker.scheduled({} as ScheduledController, env);
     expect(kv.put).toHaveBeenCalledTimes(2);
+    expect(kv.put.mock.calls[0]![0]).toBe("snapshot:2026-11-19");
     expect(JSON.parse(kv.put.mock.calls[0]![1])).toMatchObject({ verdict: "NO", date: "2026-11-19" });
-    expect(kv.put.mock.calls[0]![2]).toEqual({ expirationTtl: 24 * 60 * 60 });
   });
 });
 

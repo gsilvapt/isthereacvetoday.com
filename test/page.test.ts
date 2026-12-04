@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderPage } from "../src/page";
-import { buildSnapshot, getSnapshotView, STALE_AFTER_MS } from "../src/snapshot";
+import { addDays, buildSnapshot, getSnapshotView, HISTORY_DAYS, STALE_AFTER_MS } from "../src/snapshot";
 import { completeOsv, cve } from "./helpers";
 
 const now = new Date("2026-11-19T09:00:00.000Z");
@@ -109,6 +109,37 @@ describe("renderPage", () => {
     const html = renderPage(getSnapshotView(buildSnapshot([cve()], now, { complete: false, through: null }), later));
     expect(html.match(/OSV package names may be incomplete/g)).toHaveLength(1);
     expect(html).toContain(note);
+  });
+
+  it("asks about today and links only to the previous day", () => {
+    const html = renderPage(getSnapshotView(buildSnapshot([cve()], now, completeOsv), now));
+    expect(html).toContain("<title>YES | Is There a CVE Today?</title>");
+    expect(html).toContain('<h1 id="question">Is There a CVE <span class="day"><a href="/?date=2026-11-18" rel="prev" aria-label="Previous day">←</a> Today <span aria-hidden="true">→</span></span>?</h1>');
+  });
+
+  it.each([
+    ["2026-11-18", "Was There a CVE", "Yesterday", "/"],
+    ["2026-11-17", "Was There a CVE on", "17 November 2026", "/?date=2026-11-18"],
+  ])("asks about %s in the past tense and links both ways", (date, lead, label, next) => {
+    const html = renderPage(getSnapshotView(null, now, date));
+    expect(html).toContain(`<title>UNKNOWN | ${lead} ${label}?</title>`);
+    expect(html).toContain(`<h1 id="question">${lead} <span class="day"><a href="/?date=${addDays(date, -1)}" rel="prev" aria-label="Previous day">←</a> ${label} <a href="${next}" rel="next" aria-label="Next day">→</a></span>?</h1>`);
+  });
+
+  it("describes a past day's result without today's wording", () => {
+    const yesterday = buildSnapshot([cve({ metrics: {}, publishedAt: "2026-11-18T08:00:00.000Z" })], new Date("2026-11-18T23:55:00Z"), completeOsv);
+    const html = renderPage(getSnapshotView(yesterday, now, "2026-11-18"));
+    expect(html).toContain("Answer for 2026-11-18: NO");
+    expect(html).toContain("No High or Critical CVEs were first published in the CVE Program yesterday.");
+    expect(html).toContain("CVEs first published yesterday in the CVE Program");
+    expect(html).toContain("The day's damage, by technology.");
+    expect(html).not.toContain("today&#39;s CVE Program publications");
+  });
+
+  it("stops the back link at the end of the history window", () => {
+    const oldest = addDays("2026-11-19", -HISTORY_DAYS);
+    const html = renderPage(getSnapshotView(null, now, oldest));
+    expect(html).toContain('<span class="day"><span aria-hidden="true">←</span>');
   });
 
   it("renders a snapshot stored before OSV enrichment without an OSV note", () => {

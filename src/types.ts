@@ -102,6 +102,7 @@ export interface Snapshot {
 
 export interface SnapshotView {
   date: string;
-  status: "ready" | "stale" | "pending" | "unavailable";
+  today: string;
+  status: "ready" | "stale" | "pending" | "missing" | "unavailable";
   snapshot: Snapshot | null;
 }
