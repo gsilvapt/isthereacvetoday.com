@@ -46,8 +46,7 @@ export function renderPage(view: SnapshotView): string {
     <main>
       <section class="hero" aria-labelledby="question">
         <p class="eyebrow"><time datetime="${view.date}">${view.date}</time> / UTC / SAME INTERNET, NEW DAY</p>
-        ${renderDayNav(view, isToday ? "Today" : isYesterday ? "Yesterday" : formatDate(view.date))}
-        <h1 id="question">${question}</h1>
+        ${renderQuestion(view, question)}
         <h2 class="verdict ${verdict.toLowerCase()}" aria-label="${isToday ? "Today's answer" : `Answer for ${view.date}`}: ${verdict}">${verdict}<span aria-hidden="true">${verdict === "YES" || verdict === "NO" ? "." : "..."}</span></h2>
         <p class="intro">${escapeHtml(description)}</p>
         ${renderFreshness(view, isToday)}
@@ -86,7 +85,7 @@ export function renderPage(view: SnapshotView): string {
 </html>`;
 }
 
-function renderDayNav(view: SnapshotView, label: string): string {
+function renderQuestion(view: SnapshotView, question: string): string {
   const previous = addDays(view.date, -1);
   const next = addDays(view.date, 1);
   const back = previous >= addDays(view.today, -HISTORY_DAYS)
@@ -95,7 +94,7 @@ function renderDayNav(view: SnapshotView, label: string): string {
   const forward = view.date < view.today
     ? `<a href="${next === view.today ? "/" : `/?date=${next}`}" rel="next" aria-label="Next day">→</a>`
     : `<span aria-hidden="true">→</span>`;
-  return `<nav class="day-nav" aria-label="Days">${back}<span aria-current="page">${label}</span>${forward}</nav>`;
+  return `<div class="question">${back}<h1 id="question">${question}</h1>${forward}</div>`;
 }
 
 function renderFreshness(view: SnapshotView, isToday: boolean): string {
