@@ -107,6 +107,10 @@ function renderFreshness(view: SnapshotView, isToday: boolean): string {
   if (view.status === "stale") {
     return `<p class="freshness stale" role="status">Stale data. Last successful check: ${timestamp}. Showing the last known result.</p>${osvNote}`;
   }
+  const { backfilledAt } = view.snapshot;
+  if (backfilledAt) {
+    return `<p class="freshness">Rebuilt from current records on <time datetime="${escapeHtml(backfilledAt)}">${formatDate(backfilledAt.slice(0, 10))}</time></p>${osvNote}`;
+  }
   if (!isToday) return `<p class="freshness">Last checked ${timestamp}</p>${osvNote}`;
   return `<p class="freshness"><span class="dot" aria-hidden="true"></span> Last checked ${timestamp} / refreshes every 30 min</p>${osvNote}`;
 }

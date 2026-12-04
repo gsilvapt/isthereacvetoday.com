@@ -57,4 +57,10 @@ pnpm run deploy --dry-run
 
 After reviewing the dry run, run `pnpm run deploy` to publish. Existing process environment variables take precedence over `.env.production` values.
 
+## Backfilling history
+
+`pnpm backfill` rebuilds the 30 days before the oldest snapshot saved by a scheduled refresh. It reads `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_KV_NAMESPACE_ID` from `.env.production`, and `NVD_API_KEY` if set. It lists the existing keys, fetches the missing days from CIRCL and NVD with rate-limit spacing, and writes them to `.wrangler/backfill/snapshots.json` without uploading. A full run takes about 30 minutes. The file is saved after each day, and a day that fails is reported and skipped. Running the script again resumes from the file and retries only the days still missing.
+
+Review that file, then run `pnpm backfill --write` to upload it in one bulk KV write. The upload refuses to overwrite any day saved in the meantime. After an upload, running the script again only fills days that are still missing.
+
 Tests and dry runs do not establish compliance with production CPU limits. Keep pagination, rate limits, the ingestion schedule, and the 365-day snapshot expiration intact when changing deployment settings.

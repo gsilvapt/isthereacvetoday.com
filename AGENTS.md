@@ -5,7 +5,7 @@ This is a TypeScript Cloudflare Worker that reports whether any High or Critical
 ## Code map
 
 - `src/index.ts`: HTTP routes, date validation, security headers, edge caching, and scheduled refresh. `refreshSnapshot` fetches CVE, NVD, and OSV data concurrently, merges records, builds a snapshot, writes it to KV only after success, then writes the OSV state.
-- `src/cve.ts`: CVE Program records from CIRCL's `cvelistv5` mirror, validation, latest-revision deduplication, NVD enrichment by uppercase CVE ID, and OSV package consolidation by CVE alias.
+- `src/cve.ts`: CVE Program records from CIRCL's `cvelistv5` mirror, read oldest first from midnight and stopping at the requested time, validation, latest-revision deduplication, NVD enrichment by uppercase CVE ID, and OSV package consolidation by CVE alias.
 - `src/nvd.ts`: paginated NVD client with request timeouts and rate-limit spacing.
 - `src/osv.ts`: OSV client. Streams the newest-first `modified_id.csv` change list through a 2 MiB Range request and stops reading at the scan bound, one hour before the later of the cursor and today's UTC midnight. It keeps package-registry ecosystems only, skips `MAL-` reports, and fetches at most 9 records per run, 4 at a time. Failed records stop the cursor before them. Its KV state (key `osv`) resets each UTC day and records a sticky gap when the range ends before the scan bound.
 - `src/snapshot.ts`: CVSS selection, UTC-day filtering, totals, affected software labels, freshness, and day helpers. Each day's KV key is `snapshot:YYYY-MM-DD`.
@@ -15,6 +15,7 @@ This is a TypeScript Cloudflare Worker that reports whether any High or Critical
 - `src/types.ts`: source record types, snapshots, freshness views, and Worker bindings.
 - `test/`: Vitest tests matching the source modules. Reuse the record factories in `test/helpers.ts` and the public fixtures in `test/fixtures/`.
 - `wrangler.jsonc`: Worker entry point, CSS text imports, the `CVE_STATUS` KV binding, the `*/30 * * * *` cron schedule, and a `55 23 * * *` refresh that captures each day's last half hour before it is archived. Do not move that refresh close to midnight: overlapping runs can exceed CIRCL's 20-requests-per-minute limit. `NVD_API_KEY` is an optional secret.
+- `scripts/backfill.ts`: one-off local rebuild of the 30 days before the oldest snapshot saved by a scheduled refresh. `pnpm backfill` fetches the missing days into `.wrangler/backfill/snapshots.json` for review, and `pnpm backfill --write` uploads that file in one bulk write. It never overwrites a saved day, and it marks its keys with `backfilled` metadata and its snapshots with `backfilledAt`.
 - `scripts/deploy.ts`: environment validation, temporary private deployment config, optional runtime secret upload, and cleanup. Use `pnpm run deploy` rather than a bare Wrangler deployment.
 - `.github/workflows/deploy.yml`: checks for `src/**` changes and production deployment only after a checked push to `main`. Pull requests never receive deployment credentials.
 - `docs/deployment.md`: required GitHub secrets and local deployment setup. Keep account and namespace identifiers in environment configuration, not tracked files.
@@ -35,6 +36,7 @@ This is a TypeScript Cloudflare Worker that reports whether any High or Critical
 - Only scheduled refreshes fetch upstream data. Visitor requests must not trigger refreshes or control upstream queries. The `/__scheduled` test endpoint belongs to local Wrangler, not the application's public routes.
 - Replace the day's complete snapshot in one KV write to `snapshot:YYYY-MM-DD`. It expires at a fixed time, 366 days after the day's midnight, so it stays available for the 365-day history window. On failure, retain the previous value.
 - Write the OSV state to the second KV key, `osv`, with a 24-hour expiration and only after the snapshot write succeeds. OSV failures, caps, and gaps never block publication. They set `osv.complete` to false in the snapshot, and the page shows a note.
+- Backfilled snapshots come from the records as they are when rebuilt, not as they were on the day, and have no OSV packages. Label them as rebuilt on the page, and fail rather than save a day with no CVE Program publications.
 - Never show a prior day's snapshot as today's. Same-day snapshots become stale after 90 minutes and remain visible with a warning. Past days no longer refresh, so their last check is final and never stale.
 - `GET /` serves today's HTML dashboard. `GET /?date=YYYY-MM-DD` serves a past day within the history window. Malformed, future, today's, and expired dates redirect to `/`, so each day has one URL.
 - `GET /api/today.json` serves the snapshot with `ready`, `stale`, `pending`, or `unavailable` status. It returns HTTP 503 and a null verdict when no current result exists.

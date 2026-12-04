@@ -20,6 +20,7 @@ describe("fetchCveRecords", () => {
     const [url, options] = fetchMock.mock.calls[0]!;
     expect(url.searchParams.get("source")).toBe("cvelistv5");
     expect(url.searchParams.get("date_sort")).toBe("published");
+    expect(url.searchParams.get("sort_order")).toBe("asc");
     expect(url.searchParams.get("since")).toBe("2026-11-19T00:00:00Z");
     expect(url.searchParams.get("per_page")).toBe("100");
     expect(options.headers["User-Agent"]).toContain("github.com/gsilvapt");
@@ -39,6 +40,14 @@ describe("fetchCveRecords", () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(await result).toHaveLength(101);
     expect(fetchMock.mock.calls[1]![0].searchParams.get("page")).toBe("2");
+  });
+
+  it("stops at the first full page that reaches past the requested time", async () => {
+    const later = { ...fixture, cveMetadata: { ...fixture.cveMetadata, datePublished: "2026-11-19T09:00:00.001Z" } };
+    const fetchMock = vi.fn().mockResolvedValue(Response.json([...Array.from({ length: 99 }, () => fixture), later]));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await fetchCveRecords(now)).toHaveLength(100);
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it.each([301, 429, 503])("fails closed for feed HTTP %s", async (status) => {
