@@ -70,7 +70,7 @@ Keep the 30-minute schedule and the 23:55 UTC end-of-day refresh, rate-limit spa
 
 Each day stores one snapshot, around 100 KB on a typical day, so a year of history fits well within the 1 GB KV free storage. Each refresh overwrites the current day's key rather than adding a new one.
 
-The current clients cap pagination at 20 requests per feed. Each refresh makes at most 20 CVE Program requests, 20 NVD requests, 1 OSV change-list request, and 9 OSV record requests, which fits the Workers Free limit of 50 subrequests. Changes that increase parsing, rendering, or upstream work need measurements on Cloudflare before deployment. Local response durations and successful builds do not prove production CPU compliance. Check the current [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [KV limits](https://developers.cloudflare.com/kv/platform/limits/) when changing resource use.
+The clients cap pagination to share the Workers Free limit of 50 subrequests. Each refresh makes at most 36 CVE Program requests (3,600 records, enough for a Patch Tuesday day of over 2,000), 4 NVD requests (8,000 records), 1 OSV change-list request, and 9 OSV record requests. Changes that increase parsing, rendering, or upstream work need measurements on Cloudflare before deployment. Local response durations and successful builds do not prove production CPU compliance. Check the current [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [KV limits](https://developers.cloudflare.com/kv/platform/limits/) when changing resource use.
 
 ## GitHub deployments
 

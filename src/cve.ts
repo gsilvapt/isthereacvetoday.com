@@ -2,7 +2,9 @@ import type { Cve, CveRecord, NvdCve, OsvRecord } from "./types";
 
 const API_URL = "https://vulnerability.circl.lu/api/vulnerability/";
 const PAGE_SIZE = 100;
-const MAX_PAGES = 20;
+// Patch Tuesday days publish over 2,000 CVEs. With NVD's 4 pages and OSV's 10 requests, this keeps a
+// refresh within the 50 subrequests Workers Free allows.
+const MAX_PAGES = 36;
 
 export async function fetchCveRecords(now: Date): Promise<CveRecord[]> {
   const url = new URL(API_URL);

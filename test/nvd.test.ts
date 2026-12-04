@@ -79,13 +79,13 @@ describe("fetchTodaysCves", () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn().mockImplementation(async (url: URL) => Response.json({
       startIndex: Number(url.searchParams.get("startIndex")),
-      totalResults: 21,
+      totalResults: 5,
       vulnerabilities: [{ cve: cve() }],
     }));
     vi.stubGlobal("fetch", fetchMock);
     const assertion = expect(fetchTodaysCves(now)).rejects.toThrow("subrequest budget");
     await vi.runAllTimersAsync();
     await assertion;
-    expect(fetchMock).toHaveBeenCalledTimes(20);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 });
