@@ -2,8 +2,9 @@ import type { NvdCve } from "./types";
 
 const API_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0";
 const PAGE_SIZE = 2000;
-// Leave room for the CVE Program feed in the same scheduled invocation.
-const MAX_PAGES = 20;
+// 8,000 records is several times the busiest day, and leaves most of the subrequest budget to the
+// CVE Program feed, which pages 100 records at a time.
+const MAX_PAGES = 4;
 
 export async function fetchTodaysCves(now: Date, apiKey?: string): Promise<NvdCve[]> {
   const url = new URL(API_URL);
