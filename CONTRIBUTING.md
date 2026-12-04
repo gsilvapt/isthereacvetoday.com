@@ -68,7 +68,7 @@ Use `pnpm test:watch` while working. The existing fixtures are reduced public re
 
 Keep the 30-minute schedule and the 23:55 UTC end-of-day refresh, rate-limit spacing, bounded pagination, and the 365-day snapshot expiration intact unless the change explicitly revisits them. Page caching must not serve yesterday's verdict as today's.
 
-Each day stores one snapshot, around 100 KB on a typical day, so a year of history fits well within the 1 GB KV free storage. Each refresh overwrites the current day's key rather than adding a new one.
+Each day stores one snapshot. November 2026 averaged about 155 KB per day, with a peak of about 410 KB, so a year of history is about 60 MB, well within the 1 GB KV free storage. Each refresh overwrites the current day's key rather than adding a new one.
 
 The clients cap pagination to share the Workers Free limit of 50 subrequests. Each refresh makes at most 36 CVE Program requests (3,600 records, enough for a Patch Tuesday day of over 2,000), 4 NVD requests (8,000 records), 1 OSV change-list request, and 9 OSV record requests. Changes that increase parsing, rendering, or upstream work need measurements on Cloudflare before deployment. Local response durations and successful builds do not prove production CPU compliance. Check the current [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [KV limits](https://developers.cloudflare.com/kv/platform/limits/) when changing resource use.
 

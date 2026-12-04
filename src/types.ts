@@ -98,6 +98,8 @@ export interface Snapshot {
   categories: CategorySnapshot[];
   // Absent from snapshots stored before OSV enrichment existed.
   osv?: { complete: boolean; through: string | null };
+  // Set on past days rebuilt later from current records, rather than checked on the day.
+  backfilledAt?: string;
 }
 
 export interface SnapshotView {

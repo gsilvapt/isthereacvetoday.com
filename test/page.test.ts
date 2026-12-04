@@ -136,6 +136,14 @@ describe("renderPage", () => {
     expect(html).not.toContain("today&#39;s CVE Program publications");
   });
 
+  it("labels a backfilled day as rebuilt from current records", () => {
+    const yesterday = buildSnapshot([cve({ publishedAt: "2026-11-18T08:00:00.000Z" })], new Date("2026-11-18T23:59:59.999Z"), { complete: false, through: null });
+    const html = renderPage(getSnapshotView({ ...yesterday, backfilledAt: "2026-12-04T12:00:00.000Z" }, now, "2026-11-18"));
+    expect(html).toContain('Rebuilt from current records on <time datetime="2026-12-04T12:00:00.000Z">4 December 2026</time>');
+    expect(html).not.toContain("Last checked");
+    expect(html).toContain("OSV package names may be incomplete.");
+  });
+
   it("stops the back link at the end of the history window", () => {
     const oldest = addDays("2026-11-19", -HISTORY_DAYS);
     const html = renderPage(getSnapshotView(null, now, oldest));

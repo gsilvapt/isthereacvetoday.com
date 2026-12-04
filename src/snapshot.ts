@@ -1,4 +1,4 @@
-import { CATEGORIES, classify } from "./classify";
+import { CATEGORIES, classify } from "./classify.ts";
 import type { Cve, CvssScore, Snapshot, SnapshotView } from "./types";
 
 export const SNAPSHOT_KEY_PREFIX = "snapshot:";

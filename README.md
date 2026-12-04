@@ -8,6 +8,8 @@ A daily check for newly published High and Critical security vulnerabilities, gr
 
 The site keeps each day's result for 365 days. Use the arrows beside the date to move between days, or open `/?date=YYYY-MM-DD`. A past day shows its last check, which runs at 23:55 UTC, so CVEs published in the final minutes of a day can be missing. A day with no saved result, including days before the history began, shows UNKNOWN, never NO.
 
+The 30 days before the history began were rebuilt afterwards from the records as they stood at that time, and are labeled "Rebuilt from current records". Those days can include scores added after the day ended and leave out CVEs rejected since, and they have no OSV package names. The API marks them with a `backfilledAt` timestamp.
+
 ## API and RSS
 
 - [JSON snapshot](https://isthereacvetoday.com/api/today.json)

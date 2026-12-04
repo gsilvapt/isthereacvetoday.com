@@ -11,7 +11,9 @@ export async function fetchCveRecords(now: Date): Promise<CveRecord[]> {
   url.searchParams.set("source", "cvelistv5");
   url.searchParams.set("since", `${now.toISOString().slice(0, 10)}T00:00:00Z`);
   url.searchParams.set("date_sort", "published");
-  url.searchParams.set("sort_order", "desc");
+  // Oldest first keeps earlier pages stable while new records arrive, and lets a past day stop
+  // at its end, since the feed has no upper date bound.
+  url.searchParams.set("sort_order", "asc");
   url.searchParams.set("per_page", String(PAGE_SIZE));
   const records: CveRecord[] = [];
 
@@ -36,11 +38,13 @@ export async function fetchCveRecords(now: Date): Promise<CveRecord[]> {
     if (!Array.isArray(data) || data.length > PAGE_SIZE) {
       throw new Error("CVE feed returned an invalid page");
     }
+    let pastNow = false;
     for (const record of data) {
       assertCveRecord(record);
       records.push(record);
+      if (parseTimestamp(record.cveMetadata.datePublished) > now.getTime()) pastNow = true;
     }
-    if (data.length < PAGE_SIZE) return records;
+    if (data.length < PAGE_SIZE || pastNow) return records;
   }
 
   throw new Error("CVE feed pagination exceeded the free-tier subrequest budget");
