@@ -1,0 +1,63 @@
+name: Category correction
+description: A CVE appears under the wrong technology category.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Categories come from best-effort rules. They match the publisher, the affected product or CPE, the description, and OSV packages. Each CVE gets one category. Corrections help improve the rules.
+  - type: input
+    id: cve
+    attributes:
+      label: CVE ID
+      placeholder: CVE-2026-12345
+    validations:
+      required: true
+  - type: dropdown
+    id: current
+    attributes:
+      label: Current category
+      options:
+        - Operating Systems
+        - Browsers
+        - Network & Security Appliances
+        - Cloud & Virtualization
+        - Databases
+        - WordPress & CMS
+        - Open-Source Libraries
+        - IoT, Routers & Firmware
+        - Enterprise Apps
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: proposed
+    attributes:
+      label: Proposed category
+      options:
+        - Operating Systems
+        - Browsers
+        - Network & Security Appliances
+        - Cloud & Virtualization
+        - Databases
+        - WordPress & CMS
+        - Open-Source Libraries
+        - IoT, Routers & Firmware
+        - Enterprise Apps
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: product
+    attributes:
+      label: Affected vendor and product
+      placeholder: Example Corp Example Server
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: Why does it belong there?
+      description: Link the CVE record or vendor advisory. If this applies to a whole product or vendor, say so.
+    validations:
+      required: true

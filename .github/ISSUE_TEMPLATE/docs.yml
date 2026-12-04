@@ -1,0 +1,11 @@
+name: Documentation
+description: Something in the README, contributing guide, or page text is wrong or unclear.
+labels: ["documentation"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or unclear?
+      description: Link or quote the text, and suggest a correction if you have one.
+    validations:
+      required: true

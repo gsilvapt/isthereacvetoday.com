@@ -9,7 +9,7 @@ This is a TypeScript Cloudflare Worker that reports whether any High or Critical
 - `src/nvd.ts`: paginated NVD client with request timeouts and rate-limit spacing.
 - `src/osv.ts`: OSV client. Streams the newest-first `modified_id.csv` change list through a 2 MiB Range request and stops reading at the scan bound, one hour before the later of the cursor and today's UTC midnight. It keeps package-registry ecosystems only, skips `MAL-` reports, and fetches at most 9 records per run, 4 at a time. Failed records stop the cursor before them. Its KV state (key `osv`) resets each UTC day and records a sticky gap when the range ends before the scan bound.
 - `src/snapshot.ts`: CVSS selection, UTC-day filtering, totals, affected software labels, and freshness. The KV key is `today`.
-- `src/classify.ts`: category definitions and ordered classification rules.
+- `src/classify.ts`: category definitions and ordered classification rules. When `CATEGORIES` changes, update the category dropdowns in `.github/ISSUE_TEMPLATE/category_correction.yml`.
 - `src/page.ts` and `src/styles.css`: escaped server-rendered HTML and inline CSS. Expandable lists use native `<details>` elements.
 - `src/rss.ts` renders RSS 2.0 items with stable CVE IDs and builds the channel and feed links from the request URL.
 - `src/types.ts`: source record types, snapshots, freshness views, and Worker bindings.
