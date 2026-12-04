@@ -7,7 +7,9 @@ export function renderPage(view: SnapshotView): string {
   const isToday = view.date === view.today;
   const isYesterday = view.date === addDays(view.today, -1);
   const day = isToday ? "today" : isYesterday ? "yesterday" : `on ${formatDate(view.date)}`;
-  const question = isToday ? "Is There a CVE Today?" : isYesterday ? "Was There a CVE Yesterday?" : `Was There a CVE ${day}?`;
+  const lead = isToday ? "Is There a CVE" : isYesterday ? "Was There a CVE" : "Was There a CVE on";
+  const dayLabel = isToday ? "Today" : isYesterday ? "Yesterday" : formatDate(view.date);
+  const question = `${lead} ${dayLabel}?`;
   const verdict = snapshot?.verdict ?? (view.status === "pending" ? "CHECKING" : "UNKNOWN");
   const total = snapshot ? snapshot.totals.critical + snapshot.totals.high : 0;
   const description = snapshot
@@ -46,7 +48,7 @@ export function renderPage(view: SnapshotView): string {
     <main>
       <section class="hero" aria-labelledby="question">
         <p class="eyebrow"><time datetime="${view.date}">${view.date}</time> / UTC / SAME INTERNET, NEW DAY</p>
-        ${renderQuestion(view, question)}
+        ${renderQuestion(view, lead, dayLabel)}
         <h2 class="verdict ${verdict.toLowerCase()}" aria-label="${isToday ? "Today's answer" : `Answer for ${view.date}`}: ${verdict}">${verdict}<span aria-hidden="true">${verdict === "YES" || verdict === "NO" ? "." : "..."}</span></h2>
         <p class="intro">${escapeHtml(description)}</p>
         ${renderFreshness(view, isToday)}
@@ -85,7 +87,7 @@ export function renderPage(view: SnapshotView): string {
 </html>`;
 }
 
-function renderQuestion(view: SnapshotView, question: string): string {
+function renderQuestion(view: SnapshotView, lead: string, dayLabel: string): string {
   const previous = addDays(view.date, -1);
   const next = addDays(view.date, 1);
   const back = previous >= addDays(view.today, -HISTORY_DAYS)
@@ -94,7 +96,7 @@ function renderQuestion(view: SnapshotView, question: string): string {
   const forward = view.date < view.today
     ? `<a href="${next === view.today ? "/" : `/?date=${next}`}" rel="next" aria-label="Next day">→</a>`
     : `<span aria-hidden="true">→</span>`;
-  return `<div class="question">${back}<h1 id="question">${question}</h1>${forward}</div>`;
+  return `<h1 id="question">${lead} <span class="day">${back} ${dayLabel} ${forward}</span>?</h1>`;
 }
 
 function renderFreshness(view: SnapshotView, isToday: boolean): string {

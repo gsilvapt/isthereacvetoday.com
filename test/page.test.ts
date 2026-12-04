@@ -114,15 +114,16 @@ describe("renderPage", () => {
   it("asks about today and links only to the previous day", () => {
     const html = renderPage(getSnapshotView(buildSnapshot([cve()], now, completeOsv), now));
     expect(html).toContain("<title>YES | Is There a CVE Today?</title>");
-    expect(html).toContain('<div class="question"><a href="/?date=2026-11-18" rel="prev" aria-label="Previous day">←</a><h1 id="question">Is There a CVE Today?</h1><span aria-hidden="true">→</span></div>');
+    expect(html).toContain('<h1 id="question">Is There a CVE <span class="day"><a href="/?date=2026-11-18" rel="prev" aria-label="Previous day">←</a> Today <span aria-hidden="true">→</span></span>?</h1>');
   });
 
   it.each([
-    ["2026-11-18", "Was There a CVE Yesterday?", "/"],
-    ["2026-11-17", "Was There a CVE on 17 November 2026?", "/?date=2026-11-18"],
-  ])("asks about %s in the past tense and links both ways", (date, question, next) => {
+    ["2026-11-18", "Was There a CVE", "Yesterday", "/"],
+    ["2026-11-17", "Was There a CVE on", "17 November 2026", "/?date=2026-11-18"],
+  ])("asks about %s in the past tense and links both ways", (date, lead, label, next) => {
     const html = renderPage(getSnapshotView(null, now, date));
-    expect(html).toContain(`<a href="/?date=${addDays(date, -1)}" rel="prev" aria-label="Previous day">←</a><h1 id="question">${question}</h1><a href="${next}" rel="next"`);
+    expect(html).toContain(`<title>UNKNOWN | ${lead} ${label}?</title>`);
+    expect(html).toContain(`<h1 id="question">${lead} <span class="day"><a href="/?date=${addDays(date, -1)}" rel="prev" aria-label="Previous day">←</a> ${label} <a href="${next}" rel="next" aria-label="Next day">→</a></span>?</h1>`);
   });
 
   it("describes a past day's result without today's wording", () => {
@@ -138,7 +139,7 @@ describe("renderPage", () => {
   it("stops the back link at the end of the history window", () => {
     const oldest = addDays("2026-11-19", -HISTORY_DAYS);
     const html = renderPage(getSnapshotView(null, now, oldest));
-    expect(html).toContain('<div class="question"><span aria-hidden="true">←</span>');
+    expect(html).toContain('<span class="day"><span aria-hidden="true">←</span>');
   });
 
   it("renders a snapshot stored before OSV enrichment without an OSV note", () => {
