@@ -73,7 +73,7 @@ describe("fetchCveRecords", () => {
     const assertion = expect(fetchCveRecords(now)).rejects.toThrow("subrequest budget");
     await vi.runAllTimersAsync();
     await assertion;
-    expect(fetchMock).toHaveBeenCalledTimes(20);
+    expect(fetchMock).toHaveBeenCalledTimes(36);
   });
 });
 
