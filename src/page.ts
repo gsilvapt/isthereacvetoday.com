@@ -1,15 +1,27 @@
+import { addDays, HISTORY_DAYS } from "./snapshot";
 import type { CategorySnapshot, SnapshotView } from "./types";
 import styles from "./styles.css";
 
 export function renderPage(view: SnapshotView): string {
   const { snapshot } = view;
-  const verdict = snapshot?.verdict ?? (view.status === "unavailable" ? "UNKNOWN" : "CHECKING");
+  const isToday = view.date === view.today;
+  const isYesterday = view.date === addDays(view.today, -1);
+  const day = isToday ? "today" : isYesterday ? "yesterday" : `on ${formatDate(view.date)}`;
+  const question = isToday ? "Is There a CVE Today?" : isYesterday ? "Was There a CVE Yesterday?" : `Was There a CVE ${day}?`;
+  const verdict = snapshot?.verdict ?? (view.status === "pending" ? "CHECKING" : "UNKNOWN");
   const total = snapshot ? snapshot.totals.critical + snapshot.totals.high : 0;
   const description = snapshot
     ? total > 0
-      ? `${total} High or Critical ${total === 1 ? "vulnerability" : "vulnerabilities"} first published in the CVE Program today. There goes the quiet day.`
-      : "No High or Critical CVEs found in today's CVE Program publications yet. Enjoy the quiet while it lasts."
-    : "No verdict until we have today's data. A quiet feed is not the same as a safe internet.";
+      ? `${total} High or Critical ${total === 1 ? "vulnerability" : "vulnerabilities"} first published in the CVE Program ${day}. There goes the quiet day.`
+      : isToday
+        ? "No High or Critical CVEs found in today's CVE Program publications yet. Enjoy the quiet while it lasts."
+        : `No High or Critical CVEs were first published in the CVE Program ${day}. A quiet day, for once.`
+    : isToday
+      ? "No verdict until we have today's data. A quiet feed is not the same as a safe internet."
+      : "No verdict without this day's data. A missing check is not a quiet day.";
+  const emptyState = view.status === "unavailable" ? "The stored result is unavailable. Please try again later."
+    : view.status === "missing" ? `No result was saved for this day. The site keeps the last ${HISTORY_DAYS} days, starting from when it began saving them.`
+    : "Waiting for today's first successful refresh. Check back after the next half-hour.";
 
   return `<!doctype html>
 <html lang="en">
@@ -18,10 +30,10 @@ export function renderPage(view: SnapshotView): string {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A daily check for High and Critical CVEs, grouped by technology. Updated every 30 minutes with CVE Program records, NVD enrichment, and OSV package names.">
   <meta name="color-scheme" content="light dark">
-  <meta property="og:title" content="Is There a CVE Today? ${verdict}">
+  <meta property="og:title" content="${question} ${verdict}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <link rel="alternate" type="application/rss+xml" title="Today's CVEs" href="/api/today.rss">
-  <title>${verdict} | Is There a CVE Today?</title>
+  <title>${verdict} | ${question}</title>
   <style>${styles}</style>
 </head>
 <body>
@@ -34,24 +46,25 @@ export function renderPage(view: SnapshotView): string {
     <main>
       <section class="hero" aria-labelledby="question">
         <p class="eyebrow"><time datetime="${view.date}">${view.date}</time> / UTC / SAME INTERNET, NEW DAY</p>
-        <h1 id="question">Is There a CVE Today?</h1>
-        <h2 class="verdict ${verdict.toLowerCase()}" aria-label="Today's answer: ${verdict}">${verdict}<span aria-hidden="true">${verdict === "YES" || verdict === "NO" ? "." : "..."}</span></h2>
+        ${renderDayNav(view, isToday ? "Today" : isYesterday ? "Yesterday" : formatDate(view.date))}
+        <h1 id="question">${question}</h1>
+        <h2 class="verdict ${verdict.toLowerCase()}" aria-label="${isToday ? "Today's answer" : `Answer for ${view.date}`}: ${verdict}">${verdict}<span aria-hidden="true">${verdict === "YES" || verdict === "NO" ? "." : "..."}</span></h2>
         <p class="intro">${escapeHtml(description)}</p>
-        ${renderFreshness(view)}
-        <p class="scope">We're counting <strong>High (7.0-8.9)</strong> and <strong>Critical (9.0-10.0)</strong> CVEs first published today in the CVE Program, not every vulnerability ever discovered.</p>
+        ${renderFreshness(view, isToday)}
+        <p class="scope">We're counting <strong>High (7.0-8.9)</strong> and <strong>Critical (9.0-10.0)</strong> CVEs first published ${day} in the CVE Program, not every vulnerability ever discovered.</p>
       </section>
       ${snapshot ? `
-      <dl class="totals" aria-label="Today's totals">
+      <dl class="totals" aria-label="${isToday ? "Today's" : "The day's"} totals">
         <div><dt>Critical</dt><dd class="critical-text">${snapshot.totals.critical}</dd></div>
         <div><dt>High</dt><dd>${snapshot.totals.high}</dd></div>
         <div><dt>Awaiting a score</dt><dd>${snapshot.totals.unscored}</dd></div>
         <div><dt>Published in total</dt><dd>${snapshot.totals.published}</dd></div>
       </dl>` : ""}
       <section id="categories" aria-labelledby="category-heading">
-        <div class="section-heading"><h2 id="category-heading">Today's damage, by technology.</h2><span>RULES ONLY. NO AI.</span></div>
+        <div class="section-heading"><h2 id="category-heading">${isToday ? "Today's" : "The day's"} damage, by technology.</h2><span>RULES ONLY. NO AI.</span></div>
         ${snapshot ? `<p class="section-note">Open a category for the CVEs. Each CVE appears in one category.</p>
         <div class="categories">${snapshot.categories.map(renderCategory).join("")}</div>`
-          : `<p class="empty-state">${view.status === "unavailable" ? "The stored result is unavailable. Please try again later." : "Waiting for today's first successful refresh. Check back after the next half-hour."}</p>`}
+          : `<p class="empty-state">${emptyState}</p>`}
       </section>
       <section class="method" aria-labelledby="method-heading">
         <h2 id="method-heading">What counts?</h2>
@@ -73,7 +86,19 @@ export function renderPage(view: SnapshotView): string {
 </html>`;
 }
 
-function renderFreshness(view: SnapshotView): string {
+function renderDayNav(view: SnapshotView, label: string): string {
+  const previous = addDays(view.date, -1);
+  const next = addDays(view.date, 1);
+  const back = previous >= addDays(view.today, -HISTORY_DAYS)
+    ? `<a href="/?date=${previous}" rel="prev" aria-label="Previous day">←</a>`
+    : `<span aria-hidden="true">←</span>`;
+  const forward = view.date < view.today
+    ? `<a href="${next === view.today ? "/" : `/?date=${next}`}" rel="next" aria-label="Next day">→</a>`
+    : `<span aria-hidden="true">→</span>`;
+  return `<nav class="day-nav" aria-label="Days">${back}<span aria-current="page">${label}</span>${forward}</nav>`;
+}
+
+function renderFreshness(view: SnapshotView, isToday: boolean): string {
   if (!view.snapshot) return "";
   const updatedAt = view.snapshot.updatedAt;
   const timestamp = `<time datetime="${escapeHtml(updatedAt)}">${escapeHtml(updatedAt.slice(11, 16))} UTC</time>`;
@@ -81,7 +106,14 @@ function renderFreshness(view: SnapshotView): string {
   if (view.status === "stale") {
     return `<p class="freshness stale" role="status">Stale data. Last successful check: ${timestamp}. Showing the last known result.</p>${osvNote}`;
   }
+  if (!isToday) return `<p class="freshness">Last checked ${timestamp}</p>${osvNote}`;
   return `<p class="freshness"><span class="dot" aria-hidden="true"></span> Last checked ${timestamp} / refreshes every 30 min</p>${osvNote}`;
+}
+
+function formatDate(date: string): string {
+  return new Date(`${date}T00:00:00.000Z`).toLocaleDateString("en-GB", {
+    timeZone: "UTC", day: "numeric", month: "long", year: "numeric",
+  });
 }
 
 function renderCategory(category: CategorySnapshot): string {

@@ -16,7 +16,7 @@ const snapshot: Snapshot = {
 
 describe("RSS rendering", () => {
   it("escapes XML and HTML descriptions, preserves stable IDs and formats dates", () => {
-    const xml = renderRss({ date: snapshot.date, status: "ready", snapshot }, feedUrl);
+    const xml = renderRss({ date: snapshot.date, today: snapshot.date, status: "ready", snapshot }, feedUrl);
     expect(xml).toContain('<rss version="2.0"');
     expect(xml).toContain("A &amp; B &lt;tool&gt;");
     expect(xml).toContain("&amp;lt;script&amp;gt;");
@@ -29,7 +29,7 @@ describe("RSS rendering", () => {
   });
 
   it("renders a successful empty feed without fictitious items", () => {
-    const xml = renderRss({ date: snapshot.date, status: "ready", snapshot: { ...snapshot, categories: [], verdict: "NO" } }, feedUrl);
+    const xml = renderRss({ date: snapshot.date, today: snapshot.date, status: "ready", snapshot: { ...snapshot, categories: [], verdict: "NO" } }, feedUrl);
     expect(xml).not.toContain("<item>");
     expect(xml).toContain("</rss>");
   });

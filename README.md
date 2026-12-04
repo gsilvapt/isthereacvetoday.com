@@ -4,9 +4,14 @@ A daily check for newly published High and Critical security vulnerabilities, gr
 
 [Website](https://isthereacvetoday.com) 
 
+## History
+
+The site keeps each day's result for 365 days. Use the arrows beside the date to move between days, or open `/?date=YYYY-MM-DD`. A past day shows its last check, which runs at 23:55 UTC, so CVEs published in the final minutes of a day can be missing. A day with no saved result, including days before the history began, shows UNKNOWN, never NO.
+
 ## API and RSS
 
 - [JSON snapshot](https://isthereacvetoday.com/api/today.json)
+- JSON for any day in the history: `/api/days/YYYY-MM-DD.json`. It returns HTTP 404 for a day with no saved result, and HTTP 400 for a malformed date.
 - [RSS 2.0 feed](https://isthereacvetoday.com/api/today.rss)
 
 Subscribe to the RSS URL in any feed reader. Each High or Critical CVE has a stable GUID based on its CVE ID. The feed contains the current UTC day's entries only, uses the same snapshot as the JSON API, and returns HTTP 503 if today's data is not available. Same-day stale data remains visible and is labeled in the feed description.

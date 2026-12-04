@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildSnapshot, getSnapshotView, highestScore, STALE_AFTER_MS } from "../src/snapshot";
+import {
+  addDays, buildSnapshot, getSnapshotView, highestScore, HISTORY_DAYS, isDate, snapshotExpiration, STALE_AFTER_MS,
+} from "../src/snapshot";
 import fixture from "./fixtures/nvd-sample.json";
 import { completeOsv, cve } from "./helpers";
 
@@ -274,7 +276,7 @@ describe("getSnapshotView", () => {
   it("withholds yesterday's verdict at UTC midnight", () => {
     const yesterday = buildSnapshot([cve()], now, completeOsv);
     expect(getSnapshotView(yesterday, new Date("2026-11-20T00:00:00Z"))).toEqual({
-      date: "2026-11-20", status: "pending", snapshot: null,
+      date: "2026-11-20", today: "2026-11-20", status: "pending", snapshot: null,
     });
     expect(getSnapshotView(null, now).status).toBe("pending");
   });
@@ -283,5 +285,32 @@ describe("getSnapshotView", () => {
     const snapshot = buildSnapshot([cve()], now, completeOsv);
     expect(getSnapshotView(snapshot, new Date(now.getTime() + STALE_AFTER_MS - 1)).status).toBe("ready");
     expect(getSnapshotView(snapshot, new Date(now.getTime() + STALE_AFTER_MS))).toMatchObject({ status: "stale", snapshot });
+  });
+
+  it("serves a past day's last check as final and a missing past day as missing", () => {
+    const snapshot = buildSnapshot([cve()], now, completeOsv);
+    const later = new Date("2026-11-25T12:00:00Z");
+    expect(getSnapshotView(snapshot, later, "2026-11-19")).toEqual({ date: "2026-11-19", today: "2026-11-25", status: "ready", snapshot });
+    expect(getSnapshotView(null, later, "2026-11-19")).toMatchObject({ status: "missing", snapshot: null });
+    expect(getSnapshotView(snapshot, later, "2026-11-20")).toMatchObject({ status: "missing", snapshot: null });
+  });
+});
+
+describe("day helpers", () => {
+  it("validates calendar dates", () => {
+    for (const value of ["2026-11-19", "2028-02-29"]) expect(isDate(value)).toBe(true);
+    for (const value of ["2026-02-30", "2026-13-01", "2026-1-01", "20261119", "", "2026-11-19T00:00", "2026-11-19.json"]) {
+      expect(isDate(value)).toBe(false);
+    }
+  });
+
+  it("adds days across months and years", () => {
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
+    expect(addDays("2026-12-04", -HISTORY_DAYS)).toBe("2025-12-04");
+  });
+
+  it("expires a snapshot when its day leaves the history window", () => {
+    expect(new Date(snapshotExpiration("2026-11-19") * 1000).toISOString()).toBe(`${addDays("2026-11-19", HISTORY_DAYS + 1)}T00:00:00.000Z`);
   });
 });

@@ -4,7 +4,7 @@ The source workflow checks pull requests that change `src/**`. After the checks 
 
 Documentation, tests, deployment tooling, workflow files, configuration, and dependency-only changes do not trigger this workflow. A push containing both source and non-source changes does trigger it. There is no manual or scheduled deployment trigger. Configuration or secret changes take effect on the next source-triggered deployment, or through an explicit local deployment.
 
-The workflow does not change ingestion: the Worker still refreshes data on its 30-minute Cloudflare cron.
+The workflow does not change ingestion: the Worker still refreshes data on its Cloudflare crons, every 30 minutes plus once at 23:55 UTC. Workers Free allows five cron triggers per account, so this Worker uses two of them.
 
 ## GitHub setup
 
@@ -57,4 +57,4 @@ pnpm run deploy --dry-run
 
 After reviewing the dry run, run `pnpm run deploy` to publish. Existing process environment variables take precedence over `.env.production` values.
 
-Tests and dry runs do not establish compliance with production CPU limits. Keep pagination, rate limits, the 30-minute ingestion schedule, and the 24-hour snapshot expiration intact when changing deployment settings.
+Tests and dry runs do not establish compliance with production CPU limits. Keep pagination, rate limits, the ingestion schedule, and the 365-day snapshot expiration intact when changing deployment settings.

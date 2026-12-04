@@ -1,8 +1,10 @@
 import { CATEGORIES, classify } from "./classify";
 import type { Cve, CvssScore, Snapshot, SnapshotView } from "./types";
 
-export const SNAPSHOT_KEY = "today";
+export const SNAPSHOT_KEY_PREFIX = "snapshot:";
 export const STALE_AFTER_MS = 90 * 60 * 1000;
+export const HISTORY_DAYS = 365;
+const DAY_MS = 86_400_000;
 
 export function buildSnapshot(cves: Cve[], now: Date, osv: Snapshot["osv"]): Snapshot {
   const snapshot: Snapshot = {
@@ -65,11 +67,29 @@ export function buildSnapshot(cves: Cve[], now: Date, osv: Snapshot["osv"]): Sna
   return snapshot;
 }
 
-export function getSnapshotView(snapshot: Snapshot | null, now: Date): SnapshotView {
-  const date = now.toISOString().slice(0, 10);
-  if (!snapshot || snapshot.date !== date) return { date, status: "pending", snapshot: null };
+export function getSnapshotView(snapshot: Snapshot | null, now: Date, date = now.toISOString().slice(0, 10)): SnapshotView {
+  const today = now.toISOString().slice(0, 10);
+  if (!snapshot || snapshot.date !== date) {
+    return { date, today, status: date === today ? "pending" : "missing", snapshot: null };
+  }
+  // Past days no longer refresh, so their last check is final rather than stale.
+  if (date !== today) return { date, today, status: "ready", snapshot };
   const age = now.getTime() - Date.parse(snapshot.updatedAt);
-  return { date, status: age >= STALE_AFTER_MS ? "stale" : "ready", snapshot };
+  return { date, today, status: age >= STALE_AFTER_MS ? "stale" : "ready", snapshot };
+}
+
+export function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00.000Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+export function isDate(value: string): boolean {
+  const time = Date.parse(`${value}T00:00:00.000Z`);
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(time) && new Date(time).toISOString().startsWith(value);
+}
+
+// Seconds since the epoch at which a day's snapshot leaves the history window.
+export function snapshotExpiration(date: string): number {
+  return (Date.parse(`${date}T00:00:00.000Z`) + (HISTORY_DAYS + 1) * DAY_MS) / 1000;
 }
 
 export function highestScore(cve: Cve): CvssScore | null {

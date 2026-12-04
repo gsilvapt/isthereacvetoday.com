@@ -16,7 +16,7 @@
   "send_metrics": false,
   "rules": [{ "type": "Text", "globs": ["**/*.css"], "fallthrough": true }],
   "triggers": {
-    "crons": ["*/30 * * * *"]
+    "crons": ["*/30 * * * *", "55 23 * * *"]
   },
   "kv_namespaces": [{ "binding": "CVE_STATUS" }],
   "observability": {
