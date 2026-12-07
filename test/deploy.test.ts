@@ -70,7 +70,6 @@ describe("deploy", () => {
       configPath = args[args.indexOf("--config") + 1]!;
       expect(args).toContain("--dry-run");
       expect(args).toContain("--strict");
-      expect(args).not.toContain("--secrets-file");
       const config = JSON.parse(await readFile(configPath, "utf8"));
       expect(config.account_id).toBe(environment.CLOUDFLARE_ACCOUNT_ID);
       expect(config.kv_namespaces[0].id).toBe(environment.CLOUDFLARE_KV_NAMESPACE_ID);
@@ -95,13 +94,11 @@ describe("deploy", () => {
         ...environment,
         CLOUDFLARE_ACCOUNT_ID: "A".repeat(32),
         GITHUB_ACTIONS: "true",
-        CLOUDFLARE_API_TOKEN: " test-token ",
-        NVD_API_KEY: "test%key\nvalue",
+        CLOUDFLARE_API_TOKEN: " test%to\nken ",
       }, false, async () => {
         expect(log).toHaveBeenCalledWith(`::add-mask::${"a".repeat(32)}`);
         expect(log).toHaveBeenCalledWith(`::add-mask::${"b".repeat(32)}`);
-        expect(log).toHaveBeenCalledWith("::add-mask::test-token");
-        expect(log).toHaveBeenCalledWith("::add-mask::test%25key%0Avalue");
+        expect(log).toHaveBeenCalledWith("::add-mask::test%25to%0Aken");
         return 0;
       });
     } finally {
@@ -109,31 +106,35 @@ describe("deploy", () => {
     }
   });
 
-  it("leaves existing runtime secrets alone when no NVD key is supplied", async () => {
-    const run = vi.fn(async (args: string[], childEnvironment: Record<string, string | undefined>) => {
-      expect(args).not.toContain("--secrets-file");
+  it("drops an empty token so Wrangler can use the interactive login", async () => {
+    const run = vi.fn(async (_args: string[], childEnvironment: Record<string, string | undefined>) => {
       expect(childEnvironment).not.toHaveProperty("CLOUDFLARE_API_TOKEN");
       return 0;
     });
-    await deploy({ ...environment, NVD_API_KEY: " ", CLOUDFLARE_API_TOKEN: "" }, false, run);
+    await deploy({ ...environment, CLOUDFLARE_API_TOKEN: " " }, false, run);
+    expect(run).toHaveBeenCalledOnce();
   });
 
-  it("uploads an optional NVD key through a separate private file and removes it on failure", async () => {
+  it("never uploads runtime secrets, which are set on the Worker", async () => {
+    const run = vi.fn(async (args: string[]) => {
+      expect(args).not.toContain("--secrets-file");
+      expect(await readFile(args[args.indexOf("--config") + 1]!, "utf8")).not.toContain("test-key");
+      return 0;
+    });
+    await deploy({ ...environment, CIRCL_API_KEY: "test-key", NVD_API_KEY: "test-key" }, false, run);
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("passes the token to Wrangler and removes the config when the deployment fails", async () => {
     let configPath = "";
-    let secretsPath = "";
     const run = vi.fn(async (args: string[], childEnvironment: Record<string, string | undefined>) => {
       configPath = args[args.indexOf("--config") + 1]!;
-      secretsPath = args[args.indexOf("--secrets-file") + 1]!;
-      expect(JSON.parse(await readFile(secretsPath, "utf8"))).toEqual({ NVD_API_KEY: "test-key" });
-      expect((await stat(secretsPath)).mode & 0o777).toBe(0o600);
-      expect(await readFile(configPath, "utf8")).not.toContain("test-key");
       expect(childEnvironment.CLOUDFLARE_API_TOKEN).toBe("test-token");
       return 1;
     });
-    await expect(deploy({ ...environment, CI: "true", CLOUDFLARE_API_TOKEN: "test-token", NVD_API_KEY: "test-key" }, false, run))
+    await expect(deploy({ ...environment, CI: "true", CLOUDFLARE_API_TOKEN: "test-token" }, false, run))
       .rejects.toThrow("exit code 1");
     await expect(readFile(configPath)).rejects.toMatchObject({ code: "ENOENT" });
-    await expect(readFile(secretsPath)).rejects.toMatchObject({ code: "ENOENT" });
   });
 
   it("cleans up when the Wrangler process cannot start", async () => {
@@ -156,6 +157,7 @@ describe("workflow contract", () => {
     expect(workflow).toContain("contents: read");
     expect(workflow).toContain("cancel-in-progress: false");
     expect(workflow).toContain("run: pnpm run deploy");
+    expect(workflow).not.toContain("API_KEY");
   });
 
   it("does not embed account or namespace identifiers in tracked configuration", async () => {

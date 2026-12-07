@@ -6,7 +6,7 @@ const PAGE_SIZE = 100;
 // refresh within the 50 subrequests Workers Free allows.
 const MAX_PAGES = 36;
 
-export async function fetchCveRecords(now: Date): Promise<CveRecord[]> {
+export async function fetchCveRecords(now: Date, apiKey?: string): Promise<CveRecord[]> {
   const url = new URL(API_URL);
   url.searchParams.set("source", "cvelistv5");
   url.searchParams.set("since", `${now.toISOString().slice(0, 10)}T00:00:00Z`);
@@ -25,6 +25,7 @@ export async function fetchCveRecords(now: Date): Promise<CveRecord[]> {
       headers: {
         Accept: "application/json",
         "User-Agent": "IsThereACVEToday/0.1 (+https://github.com/gsilvapt)",
+        ...(apiKey && { "X-API-KEY": apiKey }),
       },
       redirect: "manual",
       signal: AbortSignal.timeout(25_000),

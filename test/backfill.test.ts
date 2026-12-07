@@ -137,7 +137,7 @@ describe("backfill", () => {
 
 describe("fetchDay", () => {
   function mockFeeds(records: unknown[]) {
-    const fetchMock = vi.fn(async (input: URL) => input.hostname === "vulnerability.circl.lu"
+    const fetchMock = vi.fn(async (input: URL, _init?: RequestInit) => input.hostname === "vulnerability.circl.lu"
       ? Response.json(records)
       : Response.json({ startIndex: 0, totalResults: 1, vulnerabilities: [{ cve: nvdCve({ published: "2026-11-18T08:00:00.000" }) }] }));
     vi.stubGlobal("fetch", fetchMock);
@@ -165,6 +165,14 @@ describe("fetchDay", () => {
       updatedAt: now.toISOString(),
       backfilledAt: now.toISOString(),
     });
+  });
+
+  it("sends each source its own API key", async () => {
+    const fetchMock = mockFeeds([record("CVE-2026-1000", "2026-11-18T08:00:00.000Z")]);
+    await fetchDay("2026-11-18", now, { circl: "circl-key", nvd: "nvd-key" });
+    const [cveHeaders, nvdHeaders] = fetchMock.mock.calls.map(([, init]) => init?.headers);
+    expect(cveHeaders).toMatchObject({ "X-API-KEY": "circl-key" });
+    expect(nvdHeaders).toEqual({ apiKey: "nvd-key" });
   });
 
   it("fails rather than reporting NO for a day with no publications", async () => {

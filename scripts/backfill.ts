@@ -113,9 +113,9 @@ export function missingDays(keys: KvKey[], now: Date): string[] {
 }
 
 // Rebuilds a past day as the last refresh of that day would, from the records as they are now.
-export async function fetchDay(date: string, now: Date, apiKey?: string): Promise<Snapshot> {
+export async function fetchDay(date: string, now: Date, keys: { circl?: string; nvd?: string } = {}): Promise<Snapshot> {
   const end = new Date(Date.parse(`${addDays(date, 1)}T00:00:00.000Z`) - 1);
-  const [records, nvdCves] = await Promise.all([fetchCveRecords(end), fetchTodaysCves(end, apiKey)]);
+  const [records, nvdCves] = await Promise.all([fetchCveRecords(end, keys.circl), fetchTodaysCves(end, keys.nvd)]);
   // OSV's change list only reaches back to recent changes, so past days have no package names.
   const snapshot = buildSnapshot(mergeCveRecords(records, nvdCves, []), end, { complete: false, through: null });
   // A whole day without CVE Program publications means the feed failed, not a quiet day.
@@ -141,10 +141,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   try {
     const args = process.argv.slice(2);
     if (args.some((arg) => arg !== "--write")) throw new Error("Only --write is supported.");
-    const apiKey = process.env.NVD_API_KEY?.trim() || undefined;
+    const keys = {
+      circl: process.env.CIRCL_API_KEY?.trim() || undefined,
+      nvd: process.env.NVD_API_KEY?.trim() || undefined,
+    };
     await backfill(args.includes("--write"), process.env, {
       wrangler: (wranglerArgs) => executeWrangler(wranglerArgs, process.env),
-      fetchDay: (date, now) => fetchDay(date, now, apiKey),
+      fetchDay: (date, now) => fetchDay(date, now, keys),
       sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
       now: () => new Date(),
     });

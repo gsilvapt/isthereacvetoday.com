@@ -29,36 +29,24 @@ export async function deploy(
   const childEnvironment = { ...environment };
   if (token) childEnvironment.CLOUDFLARE_API_TOKEN = token;
   else delete childEnvironment.CLOUDFLARE_API_TOKEN;
-  const nvdKey = environment.NVD_API_KEY?.trim();
   if (environment.GITHUB_ACTIONS === "true") {
-    for (const value of [config.account_id, ...config.kv_namespaces!.map((namespace) => namespace.id), token, nvdKey]) {
+    for (const value of [config.account_id, ...config.kv_namespaces!.map((namespace) => namespace.id), token]) {
       if (!value) continue;
       const escaped = value.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
       console.log(`::add-mask::${escaped}`);
     }
   }
 
-  // Keep generated files beside the base config so relative module paths stay valid.
-  const prefix = resolve(`.wrangler.production-${randomUUID()}`);
-  const configPath = `${prefix}.jsonc`;
-  const files: string[] = [];
+  // Keep the generated config beside the base config so relative module paths stay valid.
+  const configPath = resolve(`.wrangler.production-${randomUUID()}.jsonc`);
+  await writeFile(configPath, JSON.stringify(config, null, 2), { mode: 0o600, flag: "wx" });
   try {
-    await writeFile(configPath, JSON.stringify(config, null, 2), { mode: 0o600, flag: "wx" });
-    files.push(configPath);
     const args = ["deploy", "--config", configPath, "--strict"];
     if (dryRun) args.push("--dry-run");
-
-    if (nvdKey) {
-      const secretsPath = `${prefix}.secrets.json`;
-      await writeFile(secretsPath, JSON.stringify({ NVD_API_KEY: nvdKey }), { mode: 0o600, flag: "wx" });
-      files.push(secretsPath);
-      args.push("--secrets-file", secretsPath);
-    }
-
     const exitCode = await runWrangler(args, childEnvironment);
     if (exitCode !== 0) throw new Error(`Wrangler deployment failed with exit code ${exitCode}.`);
   } finally {
-    await Promise.all(files.map((file) => rm(file, { force: true })));
+    await rm(configPath, { force: true });
   }
 }
 

@@ -1,2 +1,4 @@
+# Optional. Create an account at https://vulnerability.circl.lu/user/signup for a key.
+CIRCL_API_KEY=""
 # Optional. Get a free key at https://nvd.nist.gov/developers/request-an-api-key
 NVD_API_KEY=""
