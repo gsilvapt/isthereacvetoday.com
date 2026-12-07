@@ -24,8 +24,18 @@ describe("fetchCveRecords", () => {
     expect(url.searchParams.get("since")).toBe("2026-11-19T00:00:00Z");
     expect(url.searchParams.get("per_page")).toBe("100");
     expect(options.headers["User-Agent"]).toContain("github.com/gsilvapt");
+    expect(options.headers).not.toHaveProperty("X-API-KEY");
     expect(options.signal).toBeInstanceOf(AbortSignal);
     expect(options.redirect).toBe("manual");
+  });
+
+  it("sends the API key in a header, not the URL", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json([fixture]));
+    vi.stubGlobal("fetch", fetchMock);
+    await fetchCveRecords(now, "secret-key");
+    const [url, options] = fetchMock.mock.calls[0]!;
+    expect(url.toString()).not.toContain("secret-key");
+    expect(options.headers["X-API-KEY"]).toBe("secret-key");
   });
 
   it("follows full pages and respects the anonymous rate limit", async () => {

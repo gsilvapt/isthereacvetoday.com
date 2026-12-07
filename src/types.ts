@@ -1,5 +1,6 @@
 export interface Env {
   CVE_STATUS: KVNamespace;
+  CIRCL_API_KEY?: string;
   NVD_API_KEY?: string;
 }
 

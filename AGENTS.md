@@ -14,11 +14,17 @@ This is a TypeScript Cloudflare Worker that reports whether any High or Critical
 - `src/rss.ts` renders RSS 2.0 items with stable CVE IDs and builds the channel and feed links from the request URL.
 - `src/types.ts`: source record types, snapshots, freshness views, and Worker bindings.
 - `test/`: Vitest tests matching the source modules. Reuse the record factories in `test/helpers.ts` and the public fixtures in `test/fixtures/`.
-- `wrangler.jsonc`: Worker entry point, CSS text imports, the `CVE_STATUS` KV binding, the `*/30 * * * *` cron schedule, and a `55 23 * * *` refresh that captures each day's last half hour before it is archived. Do not move that refresh close to midnight: overlapping runs can exceed CIRCL's 20-requests-per-minute limit. `NVD_API_KEY` is an optional secret.
+- `wrangler.jsonc`: Worker entry point, CSS text imports, the `CVE_STATUS` KV binding, the `*/30 * * * *` cron schedule, and a `55 23 * * *` refresh that captures each day's last half hour before it is archived. Do not move that refresh close to midnight: overlapping runs can exceed CIRCL's 20-requests-per-minute limit. That anonymous budget can be shared with other clients, while a `CIRCL_API_KEY`, sent as `X-API-KEY`, gets its own 40 requests per minute.
 - `scripts/backfill.ts`: one-off local rebuild of the 30 days before the oldest snapshot saved by a scheduled refresh. `pnpm backfill` fetches the missing days into `.wrangler/backfill/snapshots.json` for review, and `pnpm backfill --write` uploads that file in one bulk write. It never overwrites a saved day, and it marks its keys with `backfilled` metadata and its snapshots with `backfilledAt`.
-- `scripts/deploy.ts`: environment validation, temporary private deployment config, optional runtime secret upload, and cleanup. Use `pnpm run deploy` rather than a bare Wrangler deployment.
+- `scripts/deploy.ts`: environment validation, temporary private deployment config, and cleanup. Use `pnpm run deploy` rather than a bare Wrangler deployment.
 - `.github/workflows/deploy.yml`: checks for `src/**` changes and production deployment only after a checked push to `main`. Pull requests never receive deployment credentials.
 - `docs/deployment.md`: required GitHub secrets and local deployment setup. Keep account and namespace identifiers in environment configuration, not tracked files.
+
+## Secrets
+
+- The Worker's runtime secrets, `CIRCL_API_KEY` and `NVD_API_KEY`, are optional. Set and rotate them directly on the Worker, in the Cloudflare dashboard or with `wrangler secret put`. Deployments keep existing secrets.
+- Do not add runtime secrets to `.env` files, GitHub secrets, or the deployment script. `.env.production` holds only deployment settings: the account ID, the KV namespace ID, and the Cloudflare API token.
+- For local debugging, copy `.dev.vars.example` to `.dev.vars` and set keys there. Wrangler reads `.dev.vars` only during `pnpm dev`, and it is never committed.
 
 ## Data invariants
 

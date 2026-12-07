@@ -31,7 +31,7 @@ Reload the page after the request finishes. This fetches live CVE Program, NVD, 
 
 To preview a past day without waiting for one, copy a saved snapshot to an earlier key, changing its `date` field to match. For example, save the JSON from `/api/today.json`, edit `date`, and store it with `pnpm exec wrangler kv key put --binding CVE_STATUS --local snapshot:YYYY-MM-DD --path snapshot.json`.
 
-An NVD API key is optional. To use one, request a [free key](https://nvd.nist.gov/developers/request-an-api-key), copy `.dev.vars.example` to `.dev.vars`, and set `NVD_API_KEY` there. Never commit `.dev.vars`.
+CIRCL and NVD API keys are optional. Without a CIRCL key, CIRCL allows 20 requests per minute, a budget that other anonymous clients can use up, and refreshes then fail. A key has its own budget of 40. To use keys, create a [CIRCL account](https://vulnerability.circl.lu/user/signup) and copy the key from your profile, or request a [free NVD key](https://nvd.nist.gov/developers/request-an-api-key). Then copy `.dev.vars.example` to `.dev.vars` and set `CIRCL_API_KEY` or `NVD_API_KEY` there. Never commit `.dev.vars`.
 
 ## Data rules
 

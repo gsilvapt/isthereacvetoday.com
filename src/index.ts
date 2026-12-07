@@ -122,7 +122,7 @@ export async function refreshSnapshot(env: Env, now = new Date()): Promise<void>
   let saved = false;
   try {
     const [records, nvdCves, osv] = await Promise.all([
-      fetchCveRecords(now),
+      fetchCveRecords(now, env.CIRCL_API_KEY),
       fetchTodaysCves(now, env.NVD_API_KEY),
       refreshOsv(env.CVE_STATUS, now),
     ]);
